@@ -1,0 +1,6 @@
+{
+  "name": "Soccer Skills Trainer",
+  "description": "AI 기반 동작 분석과 고화질 튜토리얼을 제공하는 맞춤형 축구 개인기 학습 플랫폼",
+  "requestFramePermissions": ["camera"],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

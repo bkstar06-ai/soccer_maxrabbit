@@ -1,0 +1,32 @@
+@import url('https://fonts.googleapis.com/css2?family=Inter:ital,wght@0,300;0,400;0,500;0,600;0,700;1,400&family=JetBrains+Mono:wght@400;500;700&family=Space+Grotesk:wght@500;700&display=swap');
+@import "tailwindcss";
+
+@theme {
+  --font-sans: "Inter", ui-sans-serif, system-ui, sans-serif;
+  --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, monospace;
+  --font-display: "Space Grotesk", sans-serif;
+
+  /* Custom 'Vibrant Palette' colors overrides */
+  --color-zinc-950: #0A0F0D;
+  --color-zinc-900: #111815;
+  --color-zinc-850: #1D2622;
+  --color-zinc-800: #26332E;
+  
+  --color-emerald-400: #CCFF00;
+  --color-emerald-500: #CCFF00;
+  --color-emerald-600: #B3E000;
+  --color-emerald-950: #151D00;
+  --color-emerald-500\/10: rgba(204, 255, 0, 0.1);
+  --color-emerald-500\/20: rgba(204, 255, 0, 0.2);
+  --color-emerald-500\/5: rgba(204, 255, 0, 0.05);
+}
+
+/* Custom glossy background highlights and glowing elements matching 'Vibrant Palette' */
+.glow-accent {
+  box-shadow: 0 0 25px rgba(204, 255, 0, 0.35);
+}
+
+.text-stroke-neon {
+  text-shadow: 0 0 10px rgba(204, 255, 0, 0.5);
+}
+
