@@ -1,13 +1,1281 @@
-<!doctype html>
-<html lang="en">
-  <head>
-    <meta charset="UTF-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>Soccer Skills AI Trainer | 축구 개인기 AI 트레이너</title>
-  </head>
-  <body>
-    <div id="root"></div>
-    <script type="module" src="/src/main.tsx"></script>
-  </body>
-</html>
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="theme-color" content="#0B1410">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<title>축구 볼터치 측정</title>
 
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Big+Shoulders+Display:wght@500;700;900&display=swap" rel="stylesheet">
+<link href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable.min.css" rel="stylesheet">
+
+<style>
+:root{
+  --pitch:#0B1410; --pitch-2:#142219;
+  --chalk:#F2F4EF; --chalk-dim:#8E9A91;
+  --amber:#FF9F1C; --amber-soft:#FFD166;
+  --turf:#3FA46A; --card:#E63946;
+  --line:rgba(242,244,239,.14);
+  --display:'Big Shoulders Display','Pretendard Variable',Impact,sans-serif;
+  --body:'Pretendard Variable',Pretendard,-apple-system,BlinkMacSystemFont,system-ui,sans-serif;
+  --safe-t:env(safe-area-inset-top,0px);
+  --safe-b:env(safe-area-inset-bottom,0px);
+  --safe-l:env(safe-area-inset-left,0px);
+  --safe-r:env(safe-area-inset-right,0px);
+}
+*,*::before,*::after{box-sizing:border-box}
+html,body{
+  margin:0;padding:0;width:100%;height:100%;
+  background:var(--pitch);color:var(--chalk);font-family:var(--body);
+  overflow:hidden;overscroll-behavior:none;
+  -webkit-text-size-adjust:100%;-webkit-tap-highlight-color:transparent;
+}
+#stage{position:fixed;inset:0;width:100%;height:100vh;height:100dvh;overflow:hidden}
+
+#cam{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;background:var(--pitch);display:block}
+#cam.mirrored{transform:scaleX(-1)}
+#overlay{position:absolute;inset:0;width:100%;height:100%;display:block;pointer-events:none}
+#vignette{position:absolute;inset:0;pointer-events:none;
+  background:linear-gradient(to bottom,rgba(11,20,16,.82) 0%,rgba(11,20,16,0) 26%),
+             linear-gradient(to top,rgba(11,20,16,.86) 0%,rgba(11,20,16,0) 34%)}
+
+.screen{position:absolute;inset:0;display:none;flex-direction:column;
+  padding:calc(var(--safe-t) + 16px) calc(var(--safe-r) + 18px) calc(var(--safe-b) + 16px) calc(var(--safe-l) + 18px)}
+.screen.on{display:flex}
+.screen.scroll{overflow-y:auto;-webkit-overflow-scrolling:touch}
+
+.eyebrow{font-family:var(--display);font-size:13px;font-weight:700;letter-spacing:.22em;text-transform:uppercase;color:var(--amber)}
+.hint{font-size:13px;line-height:1.6;color:var(--chalk-dim)}
+.hint b{color:var(--chalk)}
+
+#setup{background:radial-gradient(120% 70% at 50% -10%,#1A2C21 0%,var(--pitch) 60%)}
+.brand{margin-bottom:20px;flex:0 0 auto}
+.brand h1{font-family:var(--display);font-size:clamp(40px,13vw,64px);font-weight:900;line-height:.86;margin:6px 0 0;color:var(--chalk)}
+.brand h1 em{font-style:normal;color:var(--amber)}
+
+.field{margin-bottom:16px;flex:0 0 auto}
+.field>label{display:block;font-size:12px;font-weight:700;letter-spacing:.1em;color:var(--chalk-dim);margin-bottom:8px;text-transform:uppercase}
+.input{width:100%;background:var(--pitch-2);border:1px solid var(--line);border-radius:2px;
+  color:var(--chalk);font-family:var(--body);font-size:17px;font-weight:600;padding:14px;outline:none}
+.input:focus-visible{border-color:var(--amber);box-shadow:0 0 0 2px rgba(255,159,28,.25)}
+.input::placeholder{color:#5C6A61;font-weight:400}
+.input.sm{font-size:16px;padding:13px 10px;text-align:center}
+
+.grid3{display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px}
+.grid3 .field{margin-bottom:0}
+
+.rubric{display:grid;grid-template-columns:repeat(auto-fill,minmax(68px,1fr));gap:3px;margin-top:11px}
+.rubric i{display:block;font-style:normal;background:var(--pitch-2);border:1px solid var(--line);
+  padding:6px 4px;text-align:center;font-variant-numeric:tabular-nums}
+.rubric i b{display:block;font-family:var(--display);font-size:18px;font-weight:900;color:var(--amber);line-height:1}
+.rubric i span{display:block;font-size:10.5px;color:var(--chalk-dim);margin-top:3px}
+
+.toggle{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:13px 14px;
+  background:var(--pitch-2);border:1px solid var(--line);border-radius:2px;cursor:pointer;margin-bottom:10px}
+.toggle span{font-size:14px;font-weight:600}
+.toggle small{display:block;font-size:11.5px;color:var(--chalk-dim);font-weight:400;margin-top:3px;line-height:1.45}
+.switch{flex:0 0 auto;width:46px;height:26px;border-radius:13px;background:#2A3B31;position:relative;transition:background .16s}
+.switch::after{content:'';position:absolute;top:3px;left:3px;width:20px;height:20px;border-radius:50%;
+  background:var(--chalk-dim);transition:transform .16s,background .16s}
+.toggle[aria-pressed="true"] .switch{background:rgba(255,159,28,.35)}
+.toggle[aria-pressed="true"] .switch::after{transform:translateX(20px);background:var(--amber)}
+
+.spacer{flex:1 1 auto;min-height:12px}
+.btn-main{flex:0 0 auto;width:100%;background:var(--amber);color:#1A1000;border:none;border-radius:2px;
+  font-family:var(--display);font-size:29px;font-weight:900;letter-spacing:.06em;padding:18px;cursor:pointer;text-transform:uppercase}
+.btn-main:active{transform:translateY(1px)}
+.btn-main:disabled{background:#3A4740;color:#78857C;cursor:not-allowed}
+.btn-main:focus-visible{outline:3px solid var(--amber-soft);outline-offset:3px}
+.btn-ghost{background:transparent;border:1px solid var(--line);border-radius:2px;color:var(--chalk);
+  font-family:var(--body);font-size:15px;font-weight:600;padding:15px;cursor:pointer;flex:1}
+.btn-ghost:focus-visible{outline:2px solid var(--amber);outline-offset:2px}
+.btn-ghost:disabled{color:#5C6A61;cursor:not-allowed}
+.btn-ghost.pri{background:var(--amber);color:#1A1000;border-color:var(--amber);font-weight:700}
+.btn-ghost.pri:disabled{background:#3A4740;border-color:#3A4740;color:#78857C}
+.row{display:flex;gap:8px}
+
+.notice{margin-top:12px;padding:11px 13px;border-left:2px solid var(--card);
+  background:rgba(230,57,70,.09);font-size:12.5px;line-height:1.55;color:#FFB9BE;display:none}
+.notice.on{display:block}
+
+#calib{pointer-events:none;padding:0}
+#calibTap{position:absolute;inset:0;pointer-events:auto;background:transparent;border:none;padding:0;cursor:crosshair}
+.cal-top{position:relative;z-index:2;pointer-events:none;
+  padding:calc(var(--safe-t) + 14px) calc(var(--safe-r) + 16px) 0 calc(var(--safe-l) + 16px)}
+.cal-card{background:rgba(11,20,16,.86);border-left:3px solid var(--amber);padding:13px 15px}
+.cal-card h2{font-family:var(--display);font-size:24px;font-weight:900;margin:0 0 6px;letter-spacing:.02em}
+.cal-card p{margin:0;font-size:13.5px;line-height:1.55;color:var(--chalk-dim)}
+.cal-card p b{color:var(--chalk)}
+.cal-bot{position:relative;z-index:2;margin-top:auto;pointer-events:none;
+  padding:0 calc(var(--safe-r) + 16px) calc(var(--safe-b) + 16px) calc(var(--safe-l) + 16px);
+  display:flex;flex-direction:column;gap:10px}
+.gauge{background:rgba(11,20,16,.86);border:1px solid var(--line);padding:12px 14px}
+.gauge .gl{display:flex;justify-content:space-between;align-items:baseline;font-size:12px;color:var(--chalk-dim);font-weight:600;margin-bottom:7px}
+.gauge .gl b{font-family:var(--display);font-size:22px;font-weight:900;color:var(--amber);font-variant-numeric:tabular-nums}
+.gauge .gt{height:7px;background:#22332A;position:relative}
+.gauge .gt i{position:absolute;inset:0 auto 0 0;background:var(--card);transition:width .2s,background .2s}
+.gauge .gt i.ok{background:var(--turf)}
+.gauge .gt i.mid{background:var(--amber)}
+.cal-btns{display:flex;gap:8px;pointer-events:auto}
+
+#live{pointer-events:none;padding:0}
+#tapzone{position:absolute;inset:0;pointer-events:auto;cursor:pointer;background:transparent;border:none;padding:0;margin:0}
+#tapzone:disabled{pointer-events:none}
+.hud-top{position:relative;z-index:2;pointer-events:none;display:flex;align-items:flex-start;justify-content:space-between;gap:10px;
+  padding:calc(var(--safe-t) + 12px) calc(var(--safe-r) + 14px) 0 calc(var(--safe-l) + 14px)}
+.col-l,.col-r{display:flex;flex-direction:column;gap:7px;min-width:0}
+.col-r{align-items:flex-end}
+
+/* 상단 배지 — 왼쪽 시간, 오른쪽 누적 터치 */
+.badge{display:inline-flex;align-items:center;gap:9px;border-radius:14px;padding:9px 16px;
+  font-family:var(--display);font-variant-numeric:tabular-nums;line-height:1;
+  box-shadow:0 3px 14px rgba(0,0,0,.42)}
+.badge.time{background:rgba(24,34,29,.9);color:var(--chalk);font-size:40px;font-weight:900;letter-spacing:.01em;
+  border:1px solid rgba(242,244,239,.18)}
+.badge.time.warn{background:var(--card);color:#fff;border-color:transparent;animation:blink .5s steps(2) infinite}
+@keyframes blink{50%{opacity:.45}}
+.badge.count{background:var(--amber);color:#1A1000;font-size:40px;font-weight:900;padding:9px 17px 9px 13px}
+.badge.count b{font-weight:900}
+.badge.count .bicon{width:19px;height:19px;border-radius:50%;background:#1A1000;flex:0 0 auto;position:relative}
+.badge.count .bicon::after{content:'';position:absolute;inset:5px;border-radius:50%;background:var(--amber)}
+.badge.count.pop{animation:bpop .18s ease-out}
+@keyframes bpop{40%{transform:scale(1.12)}}
+
+.who{font-size:12.5px;font-weight:700;color:var(--chalk);text-align:right;
+  text-shadow:0 1px 8px rgba(0,0,0,.95);max-width:46vw;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+
+.chips{display:flex;flex-wrap:wrap;gap:5px}
+.chip{pointer-events:none;display:inline-flex;align-items:center;gap:6px;font-size:10.5px;font-weight:700;letter-spacing:.06em;
+  padding:5px 8px;border-radius:2px;background:rgba(11,20,16,.72);border:1px solid var(--line);color:var(--chalk-dim);text-transform:uppercase}
+.chip .dot{width:6px;height:6px;border-radius:50%;background:var(--chalk-dim);flex:0 0 auto}
+.chip.live .dot{background:var(--turf)}
+.chip.off .dot{background:var(--card)}
+.chip.warn .dot{background:var(--amber)}
+
+/* 터치할 때 공 위에서 떠오르는 +N */
+#floats{position:absolute;inset:0;z-index:4;pointer-events:none;overflow:hidden}
+.fl{position:absolute;transform:translate(-50%,-50%);
+  font-family:var(--display);font-size:60px;font-weight:900;color:#fff;
+  text-shadow:0 2px 12px rgba(0,0,0,.85),0 0 3px rgba(0,0,0,.6);
+  animation:floatUp .85s cubic-bezier(.2,.7,.3,1) forwards}
+@keyframes floatUp{
+  0%{opacity:0;transform:translate(-50%,-50%) scale(.6)}
+  22%{opacity:1;transform:translate(-50%,-64%) scale(1.12)}
+  100%{opacity:0;transform:translate(-50%,-190%) scale(1)}
+}
+
+/* 첫 터치 대기 안내 */
+#waitMsg{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);z-index:3;
+  pointer-events:none;text-align:center;padding:16px 22px;border-radius:14px;
+  background:rgba(11,20,16,.8);box-shadow:0 3px 18px rgba(0,0,0,.4);display:none;max-width:84%}
+#waitMsg.on{display:block}
+#waitMsg b{display:block;font-family:var(--display);font-size:28px;font-weight:900;color:var(--amber);letter-spacing:.02em}
+#waitMsg span{display:block;margin-top:5px;font-size:12.5px;color:var(--chalk-dim);line-height:1.5}
+
+#pulse{position:absolute;inset:0;z-index:3;pointer-events:none;opacity:0;box-shadow:inset 0 0 0 5px var(--amber)}
+#pulse.fire{animation:pulse .26s ease-out}
+@keyframes pulse{from{opacity:.95}to{opacity:0}}
+
+.hud-bot{position:relative;z-index:2;pointer-events:none;margin-top:auto;
+  padding:0 calc(var(--safe-r) + 14px) calc(var(--safe-b) + 14px) calc(var(--safe-l) + 14px);
+  display:flex;flex-direction:column;gap:10px}
+#coach{align-self:center;max-width:92%;padding:10px 16px;background:rgba(11,20,16,.82);border-left:3px solid var(--amber);
+  font-size:15.5px;font-weight:700;line-height:1.35;opacity:0;transform:translateY(8px);transition:opacity .2s,transform .2s}
+#coach.on{opacity:1;transform:none}
+#coach.good{border-left-color:var(--turf)}
+#coach.bad{border-left-color:var(--card)}
+.hud-btns{display:flex;gap:7px;pointer-events:auto}
+.hud-btn{flex:1;background:rgba(11,20,16,.78);border:1px solid var(--line);border-radius:2px;color:var(--chalk);
+  font-family:var(--body);font-size:14px;font-weight:700;padding:14px 4px;cursor:pointer}
+.hud-btn:focus-visible{outline:2px solid var(--amber);outline-offset:2px}
+.hud-btn.stop{border-color:rgba(230,57,70,.6);color:#FF8A93}
+
+#result{background:radial-gradient(120% 60% at 50% 0%,#1A2C21 0%,var(--pitch) 62%)}
+.res-head{display:flex;align-items:baseline;justify-content:space-between;gap:10px;margin-bottom:12px}
+.res-name{font-family:var(--display);font-size:25px;font-weight:700;letter-spacing:.03em}
+.score-row{display:flex;align-items:flex-end;gap:14px;margin-bottom:5px}
+.score-big{font-family:var(--display);font-size:clamp(92px,30vw,150px);font-weight:900;line-height:.8;
+  color:var(--amber);font-variant-numeric:tabular-nums;text-shadow:0 0 30px rgba(255,159,28,.4)}
+.score-unit{font-family:var(--display);font-size:29px;font-weight:700;color:var(--chalk-dim);padding-bottom:8px}
+.score-sub{font-size:13.5px;color:var(--chalk-dim);margin-bottom:18px;line-height:1.7}
+.score-sub b{color:var(--chalk);font-weight:700}
+
+.ladder{display:flex;flex-direction:column-reverse;gap:3px;margin-bottom:18px}
+.rung{display:flex;align-items:center;gap:10px;height:19px}
+.rung .lb{flex:0 0 32px;font-family:var(--display);font-size:14px;font-weight:700;color:#4E5A52;text-align:right;font-variant-numeric:tabular-nums}
+.rung .bar{flex:1;height:7px;background:#1D2C23}
+.rung .cut{flex:0 0 62px;text-align:right;font-size:11px;color:#4E5A52;font-weight:600;font-variant-numeric:tabular-nums}
+.rung.hit .lb{color:var(--amber)}
+.rung.hit .cut{color:var(--chalk)}
+.rung.hit .bar{background:var(--amber);box-shadow:0 0 14px rgba(255,159,28,.5)}
+.rung.below .bar{background:#2E4636}
+
+.panel{background:var(--pitch-2);border:1px solid var(--line);padding:15px 16px;margin-bottom:12px}
+.panel h3{margin:0 0 11px;font-family:var(--display);font-size:15px;font-weight:700;letter-spacing:.18em;text-transform:uppercase;color:var(--amber)}
+.metric{display:flex;align-items:center;gap:11px;margin-bottom:11px}
+.metric:last-child{margin-bottom:0}
+.metric .ml{flex:0 0 72px;font-size:12.5px;color:var(--chalk-dim);font-weight:600}
+.metric .mt{flex:1;height:6px;background:#22332A;position:relative}
+.metric .mt i{position:absolute;inset:0 auto 0 0;background:var(--turf)}
+.metric .mt i.mid{background:var(--amber)}
+.metric .mt i.low{background:var(--card)}
+.metric .mv{flex:0 0 52px;text-align:right;font-family:var(--display);font-size:17px;font-weight:700;font-variant-numeric:tabular-nums}
+.notes{margin:0;padding:0;list-style:none}
+.notes li{font-size:13.5px;line-height:1.6;padding-left:15px;position:relative;margin-bottom:7px}
+.notes li::before{content:'';position:absolute;left:0;top:8px;width:6px;height:6px;background:var(--amber)}
+.notes li:last-child{margin-bottom:0}
+
+#records h2{font-family:var(--display);font-size:31px;font-weight:900;margin:0;letter-spacing:.02em}
+.rec-top{display:flex;align-items:baseline;justify-content:space-between;margin-bottom:14px}
+table.recs{width:100%;border-collapse:collapse;font-size:13px;margin-bottom:14px}
+table.recs th{text-align:left;font-size:10.5px;letter-spacing:.08em;text-transform:uppercase;color:var(--chalk-dim);font-weight:700;
+  padding:0 5px 7px;border-bottom:1px solid var(--line)}
+table.recs td{padding:9px 5px;border-bottom:1px solid rgba(242,244,239,.06)}
+table.recs td.sc{font-family:var(--display);font-size:19px;font-weight:900;color:var(--amber);text-align:right;font-variant-numeric:tabular-nums}
+table.recs td.n{text-align:right;font-variant-numeric:tabular-nums;color:var(--chalk-dim)}
+table.recs td.st{text-align:center;width:20px}
+.sy{color:var(--turf)}.sn{color:var(--card)}.sp{color:var(--chalk-dim)}
+.empty{padding:32px 0;text-align:center;color:var(--chalk-dim);font-size:14px;line-height:1.6}
+
+#toast{position:fixed;left:50%;bottom:calc(var(--safe-b) + 26px);transform:translate(-50%,14px);z-index:40;opacity:0;pointer-events:none;
+  background:var(--chalk);color:var(--pitch);font-size:14px;font-weight:700;padding:12px 20px;border-radius:2px;
+  transition:opacity .18s,transform .18s;max-width:86vw;text-align:center}
+#toast.on{opacity:1;transform:translate(-50%,0)}
+
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation-duration:.01ms !important;transition-duration:.01ms !important}}
+</style>
+</head>
+<body>
+
+<div id="stage">
+  <video id="cam" playsinline webkit-playsinline muted autoplay></video>
+  <canvas id="overlay"></canvas>
+  <div id="vignette"></div>
+  <div id="pulse"></div>
+
+  <!-- ══ 준비 ══ -->
+  <section class="screen on scroll" id="setup">
+    <div class="brand">
+      <div class="eyebrow">Posan PE · 볼 컨트롤</div>
+      <h1>볼터치<br><em>측정</em></h1>
+    </div>
+
+    <div class="grid3" style="margin-bottom:12px">
+      <div class="field"><label for="sGrade">학년</label><input class="input sm" id="sGrade" type="number" inputmode="numeric" min="1" max="3" placeholder="1"></div>
+      <div class="field"><label for="sClass">반</label><input class="input sm" id="sClass" type="number" inputmode="numeric" min="1" placeholder="3"></div>
+      <div class="field"><label for="sNo">번호</label><input class="input sm" id="sNo" type="number" inputmode="numeric" min="1" placeholder="14"></div>
+    </div>
+    <div class="field">
+      <label for="sName">이름</label>
+      <input class="input" id="sName" type="text" placeholder="김민수" autocomplete="off">
+    </div>
+
+    <div class="field">
+      <label for="thBase">100점 기준 (60초 터치 수)</label>
+      <input class="input" id="thBase" type="number" inputmode="numeric" value="150" min="10" step="10">
+      <p class="hint" style="margin:8px 0 0">10회 줄어들 때마다 5점씩 내려갑니다. 최저 50점. 측정 시간은 60초 고정.</p>
+      <div class="rubric" id="rubricPeek"></div>
+    </div>
+
+    <div class="toggle" id="tgAuto" role="button" tabindex="0" aria-pressed="true">
+      <span>공 자동 인식<small>카메라가 발과 공을 보고 터치를 셉니다. 끄면 화면을 탭해 수동으로 셉니다</small></span>
+      <div class="switch"></div>
+    </div>
+    <div class="toggle" id="tgApply" role="button" tabindex="0" aria-pressed="false">
+      <span>자세를 점수에 반영<small>자세가 우수하면 +5점, 미흡하면 −5점 (50~100 범위 유지)</small></span>
+      <div class="switch"></div>
+    </div>
+    <div class="toggle" id="tgFront" role="button" tabindex="0" aria-pressed="false">
+      <span>전면 카메라<small>짝이 찍어주면 끄고 후면 카메라를 쓰세요</small></span>
+      <div class="switch"></div>
+    </div>
+
+    <div class="field" style="margin-top:6px">
+      <label for="sheetUrl">스프레드시트 주소 (Apps Script 웹 앱 URL)</label>
+      <input class="input" id="sheetUrl" type="url" placeholder="https://script.google.com/macros/s/.../exec" autocomplete="off" style="font-size:13px">
+      <p class="hint" style="margin:8px 0 0">비워두면 기기에만 저장됩니다. 기록 화면에서 CSV로도 받을 수 있어요.</p>
+    </div>
+
+    <div class="spacer"></div>
+    <button class="btn-main" id="btnStart">측정 시작</button>
+    <div class="notice" id="camNotice"></div>
+    <div class="row" style="margin-top:10px">
+      <button class="btn-ghost" id="btnGoRecords">기록 보기 (<span id="recCount">0</span>)</button>
+    </div>
+  </section>
+
+  <!-- ══ 보정 ══ -->
+  <section class="screen" id="calib">
+    <button id="calibTap" aria-label="화면에서 공을 탭해 색을 지정"></button>
+    <div class="cal-top">
+      <div class="cal-card">
+        <h2>공을 탭하세요</h2>
+        <p id="calMsg">화면에 보이는 <b>공 한가운데를 손가락으로 탭</b>하면 그 색을 기억합니다. 공이 화면에 크게 잡힐수록 정확해요.</p>
+      </div>
+    </div>
+    <div class="cal-bot">
+      <div class="gauge">
+        <div class="gl"><span>인식 안정도 (최근 3초)</span><b id="calPct">—</b></div>
+        <div class="gt"><i id="calBar" style="width:0%"></i></div>
+      </div>
+      <div class="cal-btns">
+        <button class="btn-ghost" id="btnCalBack">뒤로</button>
+        <button class="btn-ghost" id="btnCalRetry">다시 탭</button>
+        <button class="btn-ghost pri" id="btnCalGo" disabled>측정 시작</button>
+      </div>
+    </div>
+  </section>
+
+  <!-- ══ 측정 ══ -->
+  <section class="screen" id="live">
+    <button id="tapzone" aria-label="볼터치 1회 기록"></button>
+    <div class="hud-top">
+      <div class="col-l">
+        <div class="badge time" id="hudClock">1:00</div>
+        <div class="chips">
+          <span class="chip" id="poseChip"><i class="dot"></i><span id="poseChipTxt">자세</span></span>
+          <span class="chip" id="ballChip"><i class="dot"></i><span id="ballChipTxt">공</span></span>
+        </div>
+      </div>
+      <div class="col-r">
+        <div class="badge count" id="countBadge"><i class="bicon"></i><b id="hudCount">0</b></div>
+        <div class="who" id="hudName">학생</div>
+      </div>
+    </div>
+    <div id="floats"></div>
+    <div id="waitMsg"><b>공을 터치하면 시작됩니다</b><span>첫 터치가 인식되는 순간부터 60초를 잽니다</span></div>
+    <div class="hud-bot">
+      <div id="coach"></div>
+      <div class="hud-btns">
+        <button class="hud-btn" id="btnMinus">−1</button>
+        <button class="hud-btn" id="btnPlus">+1</button>
+        <button class="hud-btn stop" id="btnStop">종료</button>
+      </div>
+    </div>
+  </section>
+
+  <!-- ══ 결과 ══ -->
+  <section class="screen scroll" id="result">
+    <div class="res-head">
+      <div class="res-name" id="rName">학생</div>
+      <div class="eyebrow">60초</div>
+    </div>
+    <div class="score-row"><div class="score-big" id="rScore">50</div><div class="score-unit">점</div></div>
+    <div class="score-sub" id="rSub"></div>
+    <div class="ladder" id="ladder"></div>
+    <div class="panel"><h3>자세 분석</h3><div id="metrics"></div></div>
+    <div class="panel"><h3>피드백</h3><ul class="notes" id="rNotes"></ul></div>
+    <div class="row">
+      <button class="btn-ghost" id="btnRetry">다시 측정</button>
+      <button class="btn-ghost pri" id="btnSave">기록 저장</button>
+    </div>
+  </section>
+
+  <!-- ══ 기록 ══ -->
+  <section class="screen scroll" id="records">
+    <div class="rec-top"><h2>기록</h2><div class="eyebrow" id="recMeta">0명</div></div>
+    <div id="recBody"></div>
+    <div class="row" style="margin-bottom:8px">
+      <button class="btn-ghost" id="btnResend">전송 재시도</button>
+      <button class="btn-ghost" id="btnCopy">시트용 복사</button>
+      <button class="btn-ghost" id="btnCsv">CSV</button>
+    </div>
+    <div class="row"><button class="btn-ghost" id="btnBack">돌아가기</button></div>
+    <p class="hint" style="margin-top:14px">
+      새로고침하면 이 목록은 사라집니다. 스프레드시트 주소를 넣어두면 저장할 때마다 자동 전송되고,
+      아니라면 수업 끝에 <b>시트용 복사</b>를 눌러 붙여넣으세요.
+    </p>
+  </section>
+</div>
+
+<div id="toast"></div>
+
+<script type="module">
+/* ══════════════════════════════════════════════════════════
+   축구 볼터치 측정 — 60초 고정 / 공 자동 인식
+   공: 색상 보정 기반 블롭 추적
+   터치: 공의 이동 방향 전환 + 발목 근접
+   ══════════════════════════════════════════════════════════ */
+
+const $ = id => document.getElementById(id);
+const video  = $('cam');
+const canvas = $('overlay');
+const ctx    = canvas.getContext('2d');
+
+/* ── 현장에서 조정할 판정값 ─────────────────
+   너무 많이/적게 세어지면 여기 숫자만 만지세요. */
+const TUNE = {
+  DURATION:    60,      // 측정 시간(초) — 고정
+  MIN_GAP_MS:  150,     // 터치 사이 최소 간격 (초당 최대 6.6회)
+  FOOT_RANGE:  1.25,    // 접촉으로 인정할 발목~공 거리 (몸통 길이의 배수)
+  DIP:         0.18,    // 접촉 후 공이 다시 멀어져야 하는 양 (몸통 길이의 배수)
+  SMOOTH:      0.45,    // 공 위치 평활 계수 (클수록 부드럽고 반응이 느림)
+  NO_POSE_LOW: 0.45,    // 자세 인식이 없을 때 접촉으로 볼 화면 하단 영역
+  BALL_MIN_PX: 14,      // 축소 프레임에서 공으로 인정할 최소 픽셀 수
+  HUE_TOL:     24,      // 색상 허용 오차(도)
+  SAT_TOL:     0.30,
+  VAL_TOL:     0.34,
+  ACHROMA_S:   0.22     // 채도가 이보다 낮으면 흰/회색 공으로 간주
+};
+
+const S = {
+  grade:'', klass:'', no:'', name:'', label:'',
+  base:150, STEP_TOUCH:10, STEP_SCORE:5,
+  auto:true, applyPose:false, useFront:false, sheetUrl:'',
+  running:false, calibrating:false, armed:false,
+  count:0, autoCount:0, manualAdj:0,
+  startAt:0, endAt:0, elapsed:60, touchLog:[], records:[], pending:null,
+  landmarker:null, poseReady:false, poseTried:false,
+  rafId:null, lastPoseTs:-1, wakeLock:null, lastMetric:null,
+  lastTap:0, lastCoachAt:0, lastCoachKey:'', hipXHist:[], calHits:[],
+  acc:{frames:0,leanSum:0,liftPeak:0,liftSum:0,liftN:0,left:0,right:0,swaySum:0,swayN:0}
+};
+
+const Ball = {
+  ref:null, raw:null, pos:null,
+  radius:0.03, lost:99, seen:0, total:0,
+  // 거리 곡선의 계곡을 찾는 상태값
+  phase:'down', ext:Infinity, extT:0, extSide:'R',
+  lastTouchAt:-1e9, near:false
+};
+function resetBallTrack(){
+  Ball.pos=null; Ball.raw=null; Ball.lost=99;
+  Ball.phase='down'; Ball.ext=Infinity; Ball.extT=0;
+  Ball.lastTouchAt=-1e9; Ball.near=false;
+}
+
+const WK = document.createElement('canvas');
+const wctx = WK.getContext('2d', {willReadFrequently:true});
+WK.width = 192; WK.height = 108;
+
+const show = id => document.querySelectorAll('.screen').forEach(s=>s.classList.toggle('on', s.id===id));
+function toast(m, ms=2100){
+  const t=$('toast'); t.textContent=m; t.classList.add('on');
+  clearTimeout(toast._t); toast._t=setTimeout(()=>t.classList.remove('on'), ms);
+}
+const sleep = ms => new Promise(r=>setTimeout(r,ms));
+const clamp = v => Math.max(0, Math.min(100, v));
+const esc = s => String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+
+/* ══ 입력 ══ */
+function bindToggle(id,key){
+  const el=$(id);
+  const flip=()=>{ const v=el.getAttribute('aria-pressed')!=='true'; el.setAttribute('aria-pressed',String(v)); S[key]=v; };
+  el.addEventListener('click',flip);
+  el.addEventListener('keydown',e=>{ if(e.key===' '||e.key==='Enter'){e.preventDefault();flip();} });
+}
+bindToggle('tgAuto','auto');
+bindToggle('tgApply','applyPose');
+bindToggle('tgFront','useFront');
+
+$('thBase').addEventListener('input',()=>{
+  const v=parseInt($('thBase').value,10);
+  if(v&&v>=10){ S.base=v; paintRubric(); }
+});
+
+/* ══ 채점: 150회=100점, 10회당 5점, 하한 50점 ══ */
+function scoreOf(n){
+  if(n >= S.base) return 100;
+  return Math.max(50, 100 - Math.ceil((S.base-n)/S.STEP_TOUCH)*S.STEP_SCORE);
+}
+const cutoffFor = sc => S.base - ((100-sc)/S.STEP_SCORE)*S.STEP_TOUCH;
+function paintRubric(){
+  let h='';
+  for(let v=100; v>=50; v-=5){
+    const lab = v===50 ? `${cutoffFor(55)-1}회↓` : `${cutoffFor(v)}회`;
+    h += `<i><b>${v}</b><span>${lab}</span></i>`;
+  }
+  $('rubricPeek').innerHTML = h;
+}
+
+/* ══ 카메라 ══ */
+async function startCamera(){
+  if(!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia)
+    throw new Error('이 브라우저는 카메라를 지원하지 않습니다.');
+  stopCamera();
+  const stream = await navigator.mediaDevices.getUserMedia({
+    audio:false,
+    video:{ facingMode: S.useFront ? 'user' : {ideal:'environment'},
+            width:{ideal:1280}, height:{ideal:720} }
+  });
+  video.srcObject = stream;
+  video.classList.toggle('mirrored', S.useFront);
+  await video.play();
+  if(!video.videoWidth){
+    await new Promise(res=>{
+      const h=()=>{ video.removeEventListener('loadedmetadata',h); res(); };
+      video.addEventListener('loadedmetadata',h); setTimeout(res,1500);
+    });
+  }
+  const ar = (video.videoHeight||720)/(video.videoWidth||1280);
+  WK.width = 192; WK.height = Math.max(72, Math.round(192*ar));
+  sizeCanvas();
+}
+function stopCamera(){
+  if(video.srcObject){ video.srcObject.getTracks().forEach(t=>t.stop()); video.srcObject=null; }
+}
+
+function sizeCanvas(){
+  const dpr = Math.min(window.devicePixelRatio||1, 2);
+  const w = canvas.clientWidth||window.innerWidth;
+  const h = canvas.clientHeight||window.innerHeight;
+  canvas.width = Math.round(w*dpr); canvas.height = Math.round(h*dpr);
+  ctx.setTransform(dpr,0,0,dpr,0,0);
+}
+window.addEventListener('resize', sizeCanvas);
+window.addEventListener('orientationchange', ()=>setTimeout(sizeCanvas,300));
+
+/* object-fit:cover 로 잘린 영역까지 계산해야 좌표가 맞습니다 */
+function coverBox(){
+  const vw=video.videoWidth||1280, vh=video.videoHeight||720;
+  const dw=canvas.clientWidth||window.innerWidth, dh=canvas.clientHeight||window.innerHeight;
+  const sc=Math.max(dw/vw, dh/vh);
+  return {vw,vh,dw,dh,sc,sw:vw*sc,sh:vh*sc};
+}
+function mapPoint(nx,ny){
+  const b=coverBox();
+  let x=(b.dw-b.sw)/2 + nx*b.sw;
+  const y=(b.dh-b.sh)/2 + ny*b.sh;
+  if(S.useFront) x = b.dw - x;
+  return {x,y};
+}
+function unmapPoint(px,py){
+  const b=coverBox();
+  let x = S.useFront ? b.dw - px : px;
+  return { x:(x-(b.dw-b.sw)/2)/b.sw, y:(py-(b.dh-b.sh)/2)/b.sh };
+}
+
+/* ══ 색 ══ */
+function rgb2hsv(r,g,b){
+  r/=255; g/=255; b/=255;
+  const mx=Math.max(r,g,b), mn=Math.min(r,g,b), d=mx-mn;
+  let h=0;
+  if(d){
+    if(mx===r) h=((g-b)/d)%6;
+    else if(mx===g) h=(b-r)/d+2;
+    else h=(r-g)/d+4;
+    h*=60; if(h<0) h+=360;
+  }
+  return {h, s: mx? d/mx : 0, v: mx};
+}
+const hueDist=(a,b)=>{ const d=Math.abs(a-b)%360; return d>180?360-d:d; };
+
+function matchesBall(r,g,b){
+  const R=Ball.ref; if(!R) return false;
+  const c=rgb2hsv(r,g,b);
+  if(R.achroma)  // 흰/회색 공은 색상값이 무의미하므로 채도·밝기로만 판정
+    return c.s < TUNE.ACHROMA_S+0.12 && Math.abs(c.v-R.v) < TUNE.VAL_TOL;
+  return hueDist(c.h,R.h) < TUNE.HUE_TOL
+      && Math.abs(c.s-R.s) < TUNE.SAT_TOL
+      && Math.abs(c.v-R.v) < TUNE.VAL_TOL;
+}
+
+/* ══ 공 검출 ══ */
+function detectBall(){
+  if(!Ball.ref || video.readyState < 2) return null;
+  const W=WK.width, H=WK.height;
+  wctx.drawImage(video,0,0,W,H);
+  let data;
+  try{ data = wctx.getImageData(0,0,W,H).data; }catch(e){ return null; }
+
+  const scan=(x0,y0,x1,y1)=>{
+    let sx=0,sy=0,n=0,mnx=1e9,mxx=-1,mny=1e9,mxy=-1;
+    for(let y=y0;y<y1;y++){
+      const row=y*W;
+      for(let x=x0;x<x1;x++){
+        const i=(row+x)*4;
+        if(!matchesBall(data[i],data[i+1],data[i+2])) continue;
+        sx+=x; sy+=y; n++;
+        if(x<mnx)mnx=x; if(x>mxx)mxx=x; if(y<mny)mny=y; if(y>mxy)mxy=y;
+      }
+    }
+    if(n < TUNE.BALL_MIN_PX) return null;
+    const bw=mxx-mnx+1, bh=mxy-mny+1;
+    if(bw > bh*3.2 || bh > bw*3.2) return null;   // 길쭉하면 공이 아님
+    return { x:(sx/n)/W, y:(sy/n)/H, r:Math.sqrt(n/Math.PI)/W };
+  };
+
+  let hit=null;
+  if(Ball.pos && Ball.lost < 8){
+    const pad=Math.max(16, Ball.radius*W*3.2);
+    const cx=Ball.pos.x*W, cy=Ball.pos.y*H;
+    hit = scan(Math.max(0,(cx-pad)|0), Math.max(0,(cy-pad)|0),
+               Math.min(W,(cx+pad)|0), Math.min(H,(cy+pad)|0));
+  }
+  if(!hit) hit = scan(0,0,W,H);
+  return hit;
+}
+
+/* ══ 터치 판정 ══════════════════════════════
+   공이 발에 가까워졌다가(계곡) 다시 멀어지는 순간을 1회로 확정합니다.
+   궤적의 꼭짓점은 거리가 최대라 걸리지 않고, 프레임률이 떨어져도
+   같은 결과가 나옵니다. 리프팅(수직)과 토탭(좌우) 모두 동작합니다. */
+function nearestFoot(lm){
+  let best=null;
+  for(const i of [27,28,31,32]){
+    const P=lm[i]; if(!P||(P.visibility??1)<0.35) continue;
+    const d=Math.hypot(P.x-Ball.pos.x, P.y-Ball.pos.y);
+    if(!best || d<best.d) best={d, side:(i===27||i===31)?'L':'R'};
+  }
+  return best;
+}
+
+function updateBall(now, lm){
+  const hit = detectBall();
+  Ball.total++;
+  if(!hit){
+    Ball.lost++;
+    if(Ball.lost>16){ Ball.raw=null; Ball.phase='down'; Ball.ext=Infinity; }
+    return false;
+  }
+  Ball.lost=0; Ball.seen++; Ball.radius=hit.r;
+
+  // 평활 — 검출 지터가 가짜 계곡을 만드는 걸 막습니다
+  Ball.raw = {x:hit.x, y:hit.y};
+  Ball.pos = Ball.pos
+    ? { x: Ball.pos.x + (hit.x-Ball.pos.x)*(1-TUNE.SMOOTH),
+        y: Ball.pos.y + (hit.y-Ball.pos.y)*(1-TUNE.SMOOTH) }
+    : {x:hit.x, y:hit.y};
+
+  // 판정 신호: 발까지의 거리. 자세 인식이 없으면 화면 하단까지의 거리로 대체
+  const torso = (lm && S.lastMetric) ? S.lastMetric.torso : 0.22;
+  let d, side='R', NEAR, DIPa;
+  const foot = lm ? nearestFoot(lm) : null;
+  if(foot){
+    d = foot.d; side = foot.side;
+    NEAR = torso*TUNE.FOOT_RANGE;
+    DIPa = torso*TUNE.DIP;
+  }else{
+    d = 1 - Ball.pos.y;              // 아래로 갈수록 작아짐
+    NEAR = TUNE.NO_POSE_LOW;
+    DIPa = 0.22*TUNE.DIP*2;
+  }
+  Ball.near = d < NEAR;
+
+  let touched=false;
+  if(Ball.phase==='down'){
+    if(d < Ball.ext){ Ball.ext=d; Ball.extT=now; Ball.extSide=side; }
+    else if(d > Ball.ext + DIPa){                 // 계곡을 지나 다시 멀어짐
+      if(Ball.ext < NEAR && Ball.extT - Ball.lastTouchAt >= TUNE.MIN_GAP_MS){
+        Ball.lastTouchAt = Ball.extT;
+        touched = true;
+      }
+      Ball.phase='up'; Ball.ext=d;
+    }
+  }else{
+    if(d > Ball.ext) Ball.ext=d;
+    else if(d < Ball.ext - DIPa){ Ball.phase='down'; Ball.ext=d; Ball.extT=now; Ball.extSide=side; }
+  }
+  return touched;
+}
+
+/* ══ MediaPipe Pose ══ */
+async function loadPose(){
+  if(S.poseTried) return S.poseReady;
+  S.poseTried=true;
+  try{
+    const vision = await import('https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14/vision_bundle.mjs');
+    const fs = await vision.FilesetResolver.forVisionTasks('https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14/wasm');
+    S.landmarker = await vision.PoseLandmarker.createFromOptions(fs,{
+      baseOptions:{
+        modelAssetPath:'https://storage.googleapis.com/mediapipe-models/pose_landmarker/pose_landmarker_lite/float16/1/pose_landmarker_lite.task',
+        delegate:'GPU'
+      },
+      runningMode:'VIDEO', numPoses:1
+    });
+    S.poseReady=true;
+  }catch(e){ console.warn('Pose 로드 실패:',e); S.poseReady=false; }
+  return S.poseReady;
+}
+
+const BONES=[[11,12],[11,23],[12,24],[23,24],[23,25],[25,27],[27,31],[24,26],[26,28],[28,32],[11,13],[13,15],[12,14],[14,16]];
+
+function analyse(lm){
+  const sL=lm[11],sR=lm[12],hL=lm[23],hR=lm[24],kL=lm[25],kR=lm[26];
+  if(!sL||!sR||!hL||!hR||!kL||!kR) return null;
+  if((sL.visibility+sR.visibility+hL.visibility+hR.visibility)/4 < 0.5) return null;
+  const shX=(sL.x+sR.x)/2, shY=(sL.y+sR.y)/2, hpX=(hL.x+hR.x)/2, hpY=(hL.y+hR.y)/2;
+  const torso=Math.hypot(hpX-shX,hpY-shY)||0.001;
+  const lean=Math.abs(Math.atan2(hpX-shX,hpY-shY)*180/Math.PI);
+  const liftL=(hpY-kL.y)/torso, liftR=(hpY-kR.y)/torso;
+  return { lean, lift:Math.max(liftL,liftR), side: liftL>liftR?'L':'R', hpX, torso };
+}
+
+function coach(m, now){
+  if(now - S.lastCoachAt < 2600) return;
+  let key=null, msg=null, tone='';
+  if(S.auto && Ball.ref && Ball.lost > 24){ key='ball'; msg='공이 화면에서 사라졌습니다'; tone='bad'; }
+  else if(m.lean > 24){ key='lean'; msg='상체를 세우세요'; tone='bad'; }
+  else if(S.acc.swayN>8 && S.acc.swaySum/S.acc.swayN > 0.16){ key='sway'; msg='제자리에서 컨트롤하세요'; }
+  else if(S.count>10){
+    const t=S.acc.left+S.acc.right;
+    if(t>5 && S.acc.left/t>0.78){ key='bal'; msg='오른발도 써보세요'; }
+    else if(t>5 && S.acc.right/t>0.78){ key='bal'; msg='왼발도 써보세요'; }
+    else { key='good'; msg='좋습니다, 그대로'; tone='good'; }
+  }
+  if(!msg || key===S.lastCoachKey) return;
+  S.lastCoachKey=key; S.lastCoachAt=now;
+  const c=$('coach'); c.textContent=msg; c.className='on '+tone;
+  clearTimeout(coach._t); coach._t=setTimeout(()=>c.classList.remove('on'),2200);
+}
+
+/* ══ 메인 루프 ══ */
+function loop(){
+  S.rafId = requestAnimationFrame(loop);
+  if(!S.running && !S.armed && !S.calibrating) return;
+
+  const now = performance.now();
+  const cw = canvas.clientWidth||window.innerWidth;
+  const ch = canvas.clientHeight||window.innerHeight;
+  ctx.clearRect(0,0,cw,ch);
+
+  let lm=null;
+  if(S.poseReady && S.landmarker && video.readyState>=2 && video.currentTime!==S.lastPoseTs){
+    S.lastPoseTs = video.currentTime;
+    let res=null;
+    try{ res = S.landmarker.detectForVideo(video, now); }catch(e){}
+    if(res && res.landmarks && res.landmarks.length){
+      lm = res.landmarks[0];
+      const m = analyse(lm);
+      if(m){
+        S.lastMetric = m;
+        if(S.running){
+          S.acc.frames++; S.acc.leanSum+=m.lean;
+          S.acc.liftSum+=m.lift; S.acc.liftN++;
+          if(m.lift>S.acc.liftPeak) S.acc.liftPeak=m.lift;
+          S.hipXHist.push(m.hpX); if(S.hipXHist.length>90) S.hipXHist.shift();
+          if(S.hipXHist.length>10){ S.acc.swaySum += Math.max(...S.hipXHist)-Math.min(...S.hipXHist); S.acc.swayN++; }
+          coach(m, now);
+        }
+      }
+    }
+    S.lastLm = lm;
+  }
+  if(S.lastLm) drawSkeleton(S.lastLm);
+
+  if(Ball.ref){
+    const touched = updateBall(now, lm);
+    drawBall();
+    if(touched && S.auto && (S.running || S.armed)) registerTouch(true);
+    if(S.calibrating){
+      S.calHits.push(Ball.lost===0?1:0);
+      if(S.calHits.length>90) S.calHits.shift();
+      paintCalibGauge();
+    }
+    $('ballChip').className='chip '+(Ball.lost===0?'live':(Ball.lost<20?'warn':'off'));
+    $('ballChipTxt').textContent = Ball.lost===0?'공 인식중':(Ball.lost<20?'공 놓침':'공 없음');
+  }
+
+  if(S.count>0 && S.lastLm) drawFootCounts(S.lastLm);
+
+  if(S.running){
+    const left=Math.max(0, S.endAt-Date.now());
+    const clk=$('hudClock');
+    clk.textContent=fmt(left);
+    clk.classList.toggle('warn', left<=10000);
+    if(left<=0){ finish(); return; }
+  }
+}
+
+/* HomeCourt 처럼 각 발 옆에 그 발로 친 누적 횟수를 표시 */
+function drawFootCounts(lm){
+  if(!lm) return;
+  const pairs=[[27,S.acc.left],[28,S.acc.right]];
+  ctx.font='900 42px "Big Shoulders Display", Impact, sans-serif';
+  ctx.textAlign='center'; ctx.textBaseline='middle';
+  for(const [idx,val] of pairs){
+    if(!val) continue;
+    const P=lm[idx]; if(!P||(P.visibility??1)<0.35) continue;
+    const p=mapPoint(P.x,P.y);
+    const x=p.x, y=p.y-34;
+    ctx.lineWidth=6; ctx.strokeStyle='rgba(0,0,0,.55)';
+    ctx.strokeText('+'+val, x, y);
+    ctx.fillStyle='#fff';
+    ctx.fillText('+'+val, x, y);
+  }
+}
+
+function drawSkeleton(lm){
+  ctx.lineWidth=3.5; ctx.strokeStyle='rgba(255,159,28,.8)'; ctx.lineCap='round';
+  for(const [a,b] of BONES){
+    const A=lm[a],B=lm[b];
+    if(!A||!B||(A.visibility??1)<0.4||(B.visibility??1)<0.4) continue;
+    const p=mapPoint(A.x,A.y), q=mapPoint(B.x,B.y);
+    ctx.beginPath(); ctx.moveTo(p.x,p.y); ctx.lineTo(q.x,q.y); ctx.stroke();
+  }
+  ctx.fillStyle='rgba(255,209,102,.95)';
+  for(const i of [11,12,23,24,25,26]){
+    const P=lm[i]; if(!P||(P.visibility??1)<0.4) continue;
+    const p=mapPoint(P.x,P.y); ctx.beginPath(); ctx.arc(p.x,p.y,5,0,Math.PI*2); ctx.fill();
+  }
+  // 발목은 원으로 크게 — 공과의 판정 범위를 눈으로 확인할 수 있게
+  ctx.strokeStyle='rgba(63,164,106,.85)'; ctx.lineWidth=3;
+  for(const i of [27,28]){
+    const P=lm[i]; if(!P||(P.visibility??1)<0.35) continue;
+    const p=mapPoint(P.x,P.y); ctx.beginPath(); ctx.arc(p.x,p.y,11,0,Math.PI*2); ctx.stroke();
+  }
+}
+
+function drawBall(){
+  if(!Ball.pos || Ball.lost>6) return;
+  const c=mapPoint(Ball.pos.x,Ball.pos.y);
+  const b=coverBox();
+  const r=Math.max(14, Ball.radius*b.vw*b.sc*1.25);
+  ctx.strokeStyle='rgba(255,209,102,.95)'; ctx.lineWidth=3;
+  ctx.beginPath(); ctx.arc(c.x,c.y,r,0,Math.PI*2); ctx.stroke();
+  ctx.strokeStyle='rgba(255,209,102,.35)'; ctx.lineWidth=1.5;
+  ctx.beginPath();
+  ctx.moveTo(c.x-r-9,c.y); ctx.lineTo(c.x-r-2,c.y);
+  ctx.moveTo(c.x+r+2,c.y); ctx.lineTo(c.x+r+9,c.y);
+  ctx.stroke();
+}
+
+const fmt = ms => { const s=Math.ceil(ms/1000); return Math.floor(s/60)+':'+String(s%60).padStart(2,'0'); };
+
+/* ══ 카운트 ══ */
+function registerTouch(fromAuto){
+  // 첫 터치가 시계를 출발시킵니다
+  if(S.armed && !S.running){
+    S.armed=false; S.running=true;
+    S.startAt=Date.now(); S.endAt=S.startAt+TUNE.DURATION*1000;
+    $('waitMsg').classList.remove('on');
+    beep(1040,.16,.08);
+  }
+  if(!S.running) return;
+
+  S.count++;
+  if(fromAuto) S.autoCount++; else S.manualAdj++;
+  S.touchLog.push(Date.now()-S.startAt);
+  // 자동일 땐 실제로 공에 닿은 발, 수동일 땐 더 높이 든 무릎으로 좌우를 나눕니다
+  const side = fromAuto ? Ball.extSide : (S.lastMetric ? S.lastMetric.side : null);
+  if(side){ side==='L' ? S.acc.left++ : S.acc.right++; }
+  $('hudCount').textContent=S.count;
+  const cb=$('countBadge'); cb.classList.remove('pop'); void cb.offsetWidth; cb.classList.add('pop');
+  spawnFloat(S.count);
+  const p=$('pulse'); p.classList.remove('fire'); void p.offsetWidth; p.classList.add('fire');
+  if(navigator.vibrate) navigator.vibrate(16);
+  beep(880,.035,.045);
+}
+
+/* 공 위치에서 +N 이 떠올랐다 사라집니다 */
+function spawnFloat(n){
+  const el=document.createElement('div');
+  el.className='fl'; el.textContent='+'+n;
+  let x,y;
+  if(Ball.pos && Ball.lost<8){
+    const p=mapPoint(Ball.pos.x, Ball.pos.y); x=p.x; y=p.y;
+  }else{
+    x=(canvas.clientWidth||window.innerWidth)/2;
+    y=(canvas.clientHeight||window.innerHeight)*0.62;
+  }
+  el.style.left=x+'px'; el.style.top=y+'px';
+  $('floats').appendChild(el);
+  setTimeout(()=>el.remove(), 900);
+}
+
+$('tapzone').addEventListener('pointerdown', e=>{
+  e.preventDefault();
+  if(S.auto || (!S.running && !S.armed)) return;
+  const now=performance.now();
+  if(now-S.lastTap < 110) return;
+  S.lastTap=now; registerTouch(false);
+});
+$('btnPlus').addEventListener('click', e=>{ e.stopPropagation(); if(S.running||S.armed) registerTouch(false); });
+$('btnMinus').addEventListener('click', e=>{
+  e.stopPropagation();
+  if(S.count>0){
+    S.count--; S.manualAdj--; S.touchLog.pop();
+    $('hudCount').textContent=S.count;
+    if(navigator.vibrate) navigator.vibrate([12,40,12]);
+  }
+});
+$('btnStop').addEventListener('click', e=>{ e.stopPropagation(); finish(); });
+
+let ac=null;
+function beep(f,d,v){
+  try{
+    ac = ac || new (window.AudioContext||window.webkitAudioContext)();
+    const o=ac.createOscillator(), g=ac.createGain();
+    o.type='square'; o.frequency.value=f; g.gain.value=v;
+    o.connect(g); g.connect(ac.destination); o.start(); o.stop(ac.currentTime+d);
+  }catch(e){}
+}
+
+/* ══ 시작 ══ */
+$('btnStart').addEventListener('click', async ()=>{
+  const btn=$('btnStart');
+  S.grade=$('sGrade').value.trim(); S.klass=$('sClass').value.trim();
+  S.no=$('sNo').value.trim();       S.name=$('sName').value.trim();
+  if(!S.name){ toast('이름을 입력하세요'); $('sName').focus(); return; }
+  S.label=[S.grade&&S.grade+'학년', S.klass&&S.klass+'반', S.no&&S.no+'번', S.name].filter(Boolean).join(' ');
+  S.base=Math.max(10, parseInt($('thBase').value,10)||150);
+  S.sheetUrl=$('sheetUrl').value.trim();
+
+  btn.disabled=true; btn.textContent='카메라 여는 중…';
+  $('camNotice').classList.remove('on');
+  try{ await startCamera(); }
+  catch(err){
+    btn.disabled=false; btn.textContent='측정 시작';
+    const n=$('camNotice'); n.textContent=camError(err); n.classList.add('on'); return;
+  }
+
+  btn.textContent='자세 모델 불러오는 중…';
+  await loadPose();
+  btn.disabled=false; btn.textContent='측정 시작';
+  $('poseChip').className='chip '+(S.poseReady?'live':'off');
+  $('poseChipTxt').textContent = S.poseReady?'자세':'자세 꺼짐';
+
+  if(S.auto) enterCalib(); else { Ball.ref=null; beginRun(); }
+});
+
+/* ══ 보정 ══ */
+function enterCalib(){
+  Ball.ref=null; resetBallTrack();
+  S.calHits=[]; S.calibrating=true;
+  const go=$('btnCalGo'); go.disabled=true; go.textContent='측정 시작';
+  $('calMsg').innerHTML='화면에 보이는 <b>공 한가운데를 손가락으로 탭</b>하면 그 색을 기억합니다. 공이 화면에 크게 잡힐수록 정확해요.';
+  $('calPct').textContent='—'; $('calBar').style.width='0%'; $('calBar').className='';
+  show('calib'); sizeCanvas();
+  if(!S.rafId) loop();
+}
+
+$('calibTap').addEventListener('pointerdown', e=>{
+  e.preventDefault();
+  const rect=$('calibTap').getBoundingClientRect();
+  const n=unmapPoint(e.clientX-rect.left, e.clientY-rect.top);
+  if(n.x<0||n.x>1||n.y<0||n.y>1){ toast('영상 안쪽을 탭해주세요'); return; }
+  sampleColour(n.x,n.y);
+});
+$('btnCalRetry').addEventListener('click', ()=>{
+  Ball.ref=null; resetBallTrack(); S.calHits=[];
+  const go=$('btnCalGo'); go.disabled=true; go.textContent='측정 시작';
+  $('calPct').textContent='—'; $('calBar').style.width='0%'; $('calBar').className='';
+  $('calMsg').innerHTML='다시 <b>공 한가운데를 탭</b>하세요.';
+});
+$('btnCalBack').addEventListener('click', ()=>{ S.calibrating=false; S.armed=false; stopCamera(); show('setup'); });
+$('btnCalGo').addEventListener('click', ()=>{ S.calibrating=false; beginRun(); });
+
+function sampleColour(nx,ny){
+  const W=WK.width, H=WK.height;
+  wctx.drawImage(video,0,0,W,H);
+  let d;
+  try{ d=wctx.getImageData(0,0,W,H).data; }catch(e){ toast('색을 읽지 못했습니다'); return; }
+  const cx=Math.round(nx*W), cy=Math.round(ny*H), R=3;
+  let hx=0, hy=0, ss=0, vs=0, n=0;
+  for(let y=cy-R;y<=cy+R;y++) for(let x=cx-R;x<=cx+R;x++){
+    if(x<0||y<0||x>=W||y>=H) continue;
+    const i=(y*W+x)*4;
+    const c=rgb2hsv(d[i],d[i+1],d[i+2]);
+    const rad=c.h*Math.PI/180;
+    hx+=Math.cos(rad)*c.s; hy+=Math.sin(rad)*c.s;   // 색상은 원형 평균으로
+    ss+=c.s; vs+=c.v; n++;
+  }
+  if(!n){ toast('색을 읽지 못했습니다'); return; }
+  let h=Math.atan2(hy,hx)*180/Math.PI; if(h<0) h+=360;
+  const s=ss/n, v=vs/n;
+  Ball.ref={h,s,v,achroma:s<TUNE.ACHROMA_S};
+  resetBallTrack(); Ball.pos={x:nx,y:ny}; Ball.raw=Ball.pos; Ball.lost=0; Ball.seen=0; Ball.total=0;
+  S.calHits=[];
+  $('calMsg').innerHTML = Ball.ref.achroma
+    ? '<b>흰색 계열 공</b>으로 인식했습니다. 공을 좌우로 굴려보며 아래 안정도를 확인하세요.'
+    : '색을 기억했습니다. <b>공을 좌우로 굴려보며</b> 아래 안정도를 확인하세요.';
+  beep(760,.07,.06);
+}
+
+function paintCalibGauge(){
+  if(S.calHits.length < 20) return;
+  const pct=Math.round(S.calHits.reduce((a,b)=>a+b,0)/S.calHits.length*100);
+  $('calPct').textContent=pct+'%';
+  const bar=$('calBar');
+  bar.style.width=pct+'%';
+  bar.className = pct>=75?'ok':(pct>=50?'mid':'');
+  const go=$('btnCalGo');
+  go.disabled = pct<50;
+  go.textContent = pct<50 ? '인식률 부족' : '측정 시작';
+}
+
+/* ══ 측정 진행 ══ */
+async function beginRun(){
+  S.count=0; S.autoCount=0; S.manualAdj=0; S.touchLog=[];
+  S.lastMetric=null; S.lastLm=null; S.hipXHist=[];
+  S.acc={frames:0,leanSum:0,liftPeak:0,liftSum:0,liftN:0,left:0,right:0,swaySum:0,swayN:0};
+  S.lastCoachAt=0; S.lastCoachKey='';
+  Ball.lastTouchAt=-1e9; Ball.seen=0; Ball.total=0;
+  Ball.phase='down'; Ball.ext=Infinity;
+
+  $('hudCount').textContent='0';
+  $('hudName').textContent=S.label;
+  $('hudClock').textContent=fmt(TUNE.DURATION*1000);
+  $('hudClock').classList.remove('warn');
+  $('coach').classList.remove('on');
+  $('tapzone').disabled = S.auto;
+  $('ballChip').style.display = S.auto ? '' : 'none';
+
+  $('waitMsg').querySelector('b').textContent = S.auto ? '공을 터치하면 시작됩니다' : '화면을 탭하면 시작됩니다';
+  $('waitMsg').querySelector('span').textContent = '첫 터치가 인식되는 순간부터 60초를 잽니다';
+  $('waitMsg').classList.add('on');
+
+  show('live'); sizeCanvas();
+  await requestWakeLock();
+
+  // 시계는 첫 터치 때 출발합니다 (registerTouch 참고)
+  S.running=false; S.armed=true;
+  S.startAt=Date.now(); S.endAt=S.startAt+TUNE.DURATION*1000;
+  beep(520,.09,.06);
+  if(!S.rafId) loop();
+}
+
+function camError(err){
+  if(location.protocol==='file:')
+    return '파일을 더블클릭해서 연 경우 카메라를 쓸 수 없습니다. GitHub Pages 같은 https 주소로 올린 뒤 접속하세요.';
+  const n=err&&err.name;
+  if(n==='NotAllowedError') return '카메라 권한이 거부되었습니다. 주소창의 자물쇠(또는 ⓘ) → 카메라 → 허용으로 바꾸고 새로고침하세요.';
+  if(n==='NotFoundError'||n==='OverconstrainedError') return '사용할 수 있는 카메라를 찾지 못했습니다.';
+  if(n==='NotReadableError') return '다른 앱이 카메라를 쓰고 있습니다. 그 앱을 닫고 다시 시도하세요.';
+  return '카메라를 열지 못했습니다: '+(err&&err.message?err.message:'알 수 없는 오류');
+}
+
+async function requestWakeLock(){ try{ if('wakeLock' in navigator) S.wakeLock=await navigator.wakeLock.request('screen'); }catch(e){} }
+function releaseWakeLock(){ try{ if(S.wakeLock){ S.wakeLock.release(); S.wakeLock=null; } }catch(e){} }
+document.addEventListener('visibilitychange',()=>{ if(document.visibilityState==='visible'&&S.running) requestWakeLock(); });
+
+/* ══ 종료 · 결과 ══ */
+function summarise(){
+  const a=S.acc, has=a.frames>20, tot=a.left+a.right;
+  return {
+    has,
+    avgLean: has? a.leanSum/a.frames : null,
+    avgLift: a.liftN? a.liftSum/a.liftN : null,
+    sway: a.swayN? a.swaySum/a.swayN : null,
+    balance: tot>0? 1-Math.abs(a.left-a.right)/tot : null,
+    left:a.left, right:a.right
+  };
+}
+function poseGrade(s){
+  if(!s.has) return 0;
+  let g=0;
+  if(s.avgLean!=null) g += s.avgLean<14?1:(s.avgLean>26?-1:0);
+  if(s.avgLift!=null) g += s.avgLift>0.30?1:(s.avgLift<0.16?-1:0);
+  if(s.balance!=null) g += s.balance>0.7?1:(s.balance<0.3?-1:0);
+  return g>=2?1:(g<=-2?-1:0);
+}
+
+function finish(){
+  if(!S.running && !S.armed){ return; }
+  if(S.armed && !S.running){         // 한 번도 터치 못 하고 종료
+    S.armed=false; S.startAt=Date.now();
+  }
+  S.running=false; S.armed=false;
+  $('waitMsg').classList.remove('on');
+  $('floats').innerHTML='';
+  S.elapsed=Math.min(TUNE.DURATION,(Date.now()-S.startAt)/1000);
+  releaseWakeLock();
+  beep(660,.12,.07); setTimeout(()=>beep(440,.22,.07),140);
+
+  const s=summarise();
+  let score=scoreOf(S.count), adj=0;
+  if(S.applyPose && s.has){ adj=poseGrade(s)*5; score=Math.min(100,Math.max(50,score+adj)); }
+
+  renderResult(score,adj,s);
+  show('result'); stopCamera();
+  ctx.clearRect(0,0,canvas.clientWidth||window.innerWidth, canvas.clientHeight||window.innerHeight);
+}
+
+function bar(label,pct,val){
+  const cls = pct>=66?'':(pct>=33?'mid':'low');
+  return `<div class="metric"><span class="ml">${label}</span>`
+       + `<span class="mt"><i class="${cls}" style="width:${pct.toFixed(0)}%"></i></span>`
+       + `<span class="mv">${val}</span></div>`;
+}
+
+function renderResult(score, adj, s){
+  $('rName').textContent=S.label;
+  $('rScore').textContent=score;
+
+  const detRate = (S.auto && Ball.total) ? Math.round(Ball.seen/Ball.total*100) : null;
+  let sub=`볼터치 <b>${S.count}</b>회 · 100점 기준 ${S.base}회`;
+  if(S.auto){
+    sub += ` · 자동 ${S.autoCount}회`;
+    if(S.manualAdj) sub += ` / 수동보정 ${S.manualAdj>0?'+':''}${S.manualAdj}회`;
+  }
+  if(detRate!=null) sub += ` · 공 인식률 ${detRate}%`;
+  if(adj>0) sub += ' · 자세 <b style="color:var(--turf)">+5</b>';
+  if(adj<0) sub += ' · 자세 <b style="color:var(--card)">−5</b>';
+  if(S.elapsed < TUNE.DURATION-1) sub += ` · <b style="color:var(--card)">${Math.round(S.elapsed)}초에 중단</b>`;
+  $('rSub').innerHTML=sub;
+
+  const lad=$('ladder'); lad.innerHTML='';
+  for(let v=50;v<=100;v+=5){
+    const row=document.createElement('div');
+    row.className='rung'+(v===score?' hit':(v<score?' below':''));
+    const cut = v===50 ? `${cutoffFor(55)-1}회↓` : `${cutoffFor(v)}회`;
+    row.innerHTML=`<span class="lb">${v}</span><span class="bar"></span><span class="cut">${cut}</span>`;
+    lad.appendChild(row);
+  }
+
+  const mw=$('metrics');
+  if(!s.has){
+    mw.innerHTML='<p class="hint" style="margin:0">자세 데이터를 충분히 얻지 못했습니다. 전신이 화면에 들어오게 다시 측정해 보세요.</p>';
+  }else{
+    const liftPct=clamp((s.avgLift/0.45)*100);
+    const swayPct=s.sway!=null?clamp(100-(s.sway/0.30)*100):0;
+    mw.innerHTML =
+      bar('상체 각도', clamp(100-(s.avgLean/40)*100), s.avgLean.toFixed(0)+'°') +
+      bar('무릎 높이', liftPct, Math.round(liftPct)) +
+      bar('양발 균형', s.balance!=null?clamp(s.balance*100):0, `${s.left}:${s.right}`) +
+      bar('제자리 유지', swayPct, Math.round(swayPct));
+  }
+
+  const notes=[];
+  if(S.count===0){
+    notes.push(S.auto
+      ? '터치가 인식되지 않았습니다. 공 색 보정을 다시 하거나, 자동 인식을 끄고 수동으로 측정해 보세요.'
+      : '기록된 터치가 없습니다.');
+  }else{
+    notes.push(`100점까지 ${Math.max(0, S.base-S.count)}회 남았습니다.`);
+    if(S.touchLog.length>=8){
+      const h=Math.floor(S.touchLog.length/2);
+      const t1=S.touchLog[h-1]-S.touchLog[0], t2=S.touchLog[S.touchLog.length-1]-S.touchLog[h];
+      if(t2>t1*1.35) notes.push('후반으로 갈수록 간격이 벌어졌습니다. 체력 배분과 집중력 유지를 연습해 보세요.');
+      else if(t1>t2*1.35) notes.push('후반에 페이스가 올라왔습니다. 초반부터 리듬을 잡으면 기록이 더 오릅니다.');
+      else notes.push('60초 내내 리듬이 고르게 유지됐습니다.');
+    }
+  }
+  if(detRate!=null && detRate<70)
+    notes.push(`공 인식률이 ${detRate}%로 낮습니다. 이 기록은 실제보다 적게 셌을 수 있으니 재측정을 권합니다.`);
+  if(s.has){
+    if(s.avgLean>24) notes.push(`상체가 평균 ${s.avgLean.toFixed(0)}도 기울었습니다. 시선을 공보다 조금 앞에 두면 펴집니다.`);
+    else if(s.avgLean<14) notes.push('상체를 잘 세우고 균형을 유지했습니다.');
+    if(s.avgLift!=null && s.avgLift<0.18) notes.push('무릎을 충분히 들지 않았습니다.');
+    if(s.balance!=null && s.balance<0.35) notes.push(`한쪽 발에 치우쳤습니다 (왼 ${s.left} · 오른 ${s.right}). 약한 발만 따로 연습시켜 주세요.`);
+    else if(s.balance!=null && s.balance>0.7) notes.push('양발을 고르게 사용했습니다.');
+    if(s.sway!=null && s.sway>0.18) notes.push('몸이 좌우로 많이 움직였습니다. 좁은 원 안에서 컨트롤하는 연습이 도움이 됩니다.');
+  }
+  $('rNotes').innerHTML=notes.map(n=>`<li>${n}</li>`).join('');
+
+  S.pending={
+    grade:S.grade, klass:S.klass, no:S.no, name:S.name, label:S.label,
+    score, count:S.count, auto:S.autoCount, adjust:S.manualAdj,
+    detect: detRate??'', mode: S.auto?'자동':'수동', base:S.base,
+    lean: s.avgLean!=null? +s.avgLean.toFixed(1):'',
+    lift: s.avgLift!=null? +s.avgLift.toFixed(2):'',
+    left:s.left, right:s.right,
+    at:new Date(), sent:'pending'
+  };
+}
+
+/* ══ 기록 · 스프레드시트 ══ */
+$('btnRetry').addEventListener('click', ()=>show('setup'));
+$('btnSave').addEventListener('click', async ()=>{
+  if(!S.pending) return;
+  const rec=S.pending; S.pending=null;
+  S.records.push(rec);
+  $('recCount').textContent=S.records.length;
+  show('setup');
+  $('sName').value=''; $('sNo').value=''; $('sNo').focus();
+  if(S.sheetUrl){
+    toast('전송 중…',1200);
+    await sendOne(rec);
+    toast(rec.sent==='ok' ? '시트로 전송했습니다' : '전송 실패 — 기록 화면에서 재시도하세요');
+  }else{
+    toast('기기에 저장했습니다');
+  }
+});
+$('btnGoRecords').addEventListener('click', ()=>{ renderRecords(); show('records'); });
+$('btnBack').addEventListener('click', ()=>show('setup'));
+
+async function sendOne(rec){
+  const url = S.sheetUrl || $('sheetUrl').value.trim();
+  if(!url){ rec.sent='none'; return; }
+  try{
+    await fetch(url,{
+      method:'POST', mode:'no-cors',
+      headers:{'Content-Type':'text/plain;charset=utf-8'},
+      body: JSON.stringify({
+        grade:rec.grade, klass:rec.klass, no:rec.no, name:rec.name,
+        score:rec.score, count:rec.count, auto:rec.auto, adjust:rec.adjust,
+        detect:rec.detect, mode:rec.mode, base:rec.base,
+        lean:rec.lean, lift:rec.lift, left:rec.left, right:rec.right,
+        at: rec.at.toISOString()
+      })
+    });
+    rec.sent='ok';   // no-cors 라 응답 본문을 읽을 수 없어 '보냈음'까지만 표시합니다
+  }catch(e){ rec.sent='fail'; }
+}
+
+$('btnResend').addEventListener('click', async ()=>{
+  const url=$('sheetUrl').value.trim() || S.sheetUrl;
+  if(!url){ toast('준비 화면에서 스프레드시트 주소를 먼저 입력하세요'); return; }
+  S.sheetUrl=url;
+  const todo=S.records.filter(r=>r.sent!=='ok');
+  if(!todo.length){ toast('전송할 기록이 없습니다'); return; }
+  toast(`${todo.length}건 전송 중…`,1500);
+  for(const r of todo) await sendOne(r);
+  renderRecords();
+  toast('전송을 마쳤습니다');
+});
+
+function renderRecords(){
+  const w=$('recBody');
+  $('recMeta').textContent=S.records.length+'명';
+  if(!S.records.length){
+    w.innerHTML='<p class="empty">아직 저장된 기록이 없습니다.<br>측정을 마치고 «기록 저장»을 누르면 여기에 쌓입니다.</p>';
+    return;
+  }
+  const rows=S.records.map(r=>{
+    const mark = r.sent==='ok' ? '<span class="sy">●</span>'
+              : r.sent==='fail' ? '<span class="sn">●</span>'
+              : '<span class="sp">○</span>';
+    return `<tr><td class="st">${mark}</td><td>${esc(r.label)}</td>`
+         + `<td class="n">${r.count}</td><td class="sc">${r.score}</td></tr>`;
+  }).join('');
+  w.innerHTML='<table class="recs"><thead><tr><th></th><th>학생</th>'
+    + '<th style="text-align:right">터치</th><th style="text-align:right">점수</th>'
+    + `</tr></thead><tbody>${rows}</tbody></table>`;
+}
+
+const HEAD=['학년','반','번호','이름','점수','터치수','자동인식','수동보정','공인식률(%)','측정방식','100점기준','상체각도','무릎높이','왼발','오른발','측정시각'];
+function tableText(sep){
+  const body=S.records.map(r=>[
+    r.grade,r.klass,r.no,r.name,r.score,r.count,r.auto,r.adjust,r.detect,r.mode,r.base,
+    r.lean,r.lift,r.left,r.right,r.at.toLocaleString('ko-KR')
+  ]);
+  return [HEAD,...body].map(row=>row.join(sep)).join('\n');
+}
+
+$('btnCopy').addEventListener('click', async ()=>{
+  if(!S.records.length){ toast('저장된 기록이 없습니다'); return; }
+  const txt=tableText('\t');
+  try{ await navigator.clipboard.writeText(txt); toast('복사했습니다. 스프레드시트에 붙여넣으세요'); }
+  catch(e){
+    const ta=document.createElement('textarea');
+    ta.value=txt; ta.style.position='fixed'; ta.style.opacity='0';
+    document.body.appendChild(ta); ta.select();
+    try{ document.execCommand('copy'); toast('복사했습니다'); }
+    catch(e2){ toast('복사 실패 — CSV를 이용하세요'); }
+    document.body.removeChild(ta);
+  }
+});
+$('btnCsv').addEventListener('click', ()=>{
+  if(!S.records.length){ toast('저장된 기록이 없습니다'); return; }
+  const blob=new Blob(['\uFEFF'+tableText(',')],{type:'text/csv;charset=utf-8'});
+  const a=document.createElement('a'); a.href=URL.createObjectURL(blob);
+  const d=new Date();
+  a.download=`볼터치_${d.getFullYear()}${String(d.getMonth()+1).padStart(2,'0')}${String(d.getDate()).padStart(2,'0')}.csv`;
+  a.click(); setTimeout(()=>URL.revokeObjectURL(a.href),1000);
+});
+
+window.addEventListener('beforeunload', e=>{
+  if(S.records.some(r=>r.sent!=='ok')){ e.preventDefault(); e.returnValue=''; }
+});
+
+paintRubric();
+sizeCanvas();
+</script>
+</body>
+</html>
